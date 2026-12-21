@@ -834,6 +834,36 @@ window.APP = {
     url: "https://www.islamcan.com/audio/adhan/azan1.mp3"
   },
 
+  // الإشعارات (Web Push) — بعد إنشاء حساب OneSignal نحط الـApp ID هنا
+  push: {
+    appId: "",                    // فاضي = الإشعارات مقفولة وبيظهر تنويه في الإعدادات
+    workerPath: "OneSignalSDKWorker.js",
+    // المدن المتاحة لاختيار المستخدم (الأذان بيتبعت لكل مدينة على حدة)
+    cities: [
+      { id: "cairo",   name: "القاهرة",        lat: 30.0444, lon: 31.2357 },
+      { id: "alex",    name: "الإسكندرية",     lat: 31.2001, lon: 29.9187 },
+      { id: "giza",    name: "الجيزة",         lat: 30.0131, lon: 31.2089 },
+      { id: "mansoura",name: "المنصورة",       lat: 31.0409, lon: 31.3785 },
+      { id: "tanta",   name: "طنطا",           lat: 30.7865, lon: 31.0004 },
+      { id: "asyut",   name: "أسيوط",          lat: 27.1809, lon: 31.1837 },
+      { id: "luxor",   name: "الأقصر",         lat: 25.6872, lon: 32.6396 },
+      { id: "aswan",   name: "أسوان",          lat: 24.0889, lon: 32.8998 },
+      { id: "portsaid",name: "بورسعيد",        lat: 31.2653, lon: 32.3019 },
+      { id: "suez",    name: "السويس",         lat: 29.9668, lon: 32.5498 },
+      { id: "ismailia",name: "الإسماعيلية",    lat: 30.5965, lon: 32.2715 },
+      { id: "fayoum",  name: "الفيوم",         lat: 29.3084, lon: 30.8428 },
+      { id: "minya",   name: "المنيا",         lat: 28.1099, lon: 30.7503 },
+      { id: "sohag",   name: "سوهاج",          lat: 26.5591, lon: 31.6957 },
+      { id: "qena",    name: "قنا",            lat: 26.1551, lon: 32.7160 },
+      { id: "damietta",name: "دمياط",          lat: 31.4165, lon: 31.8133 },
+      { id: "zagazig", name: "الزقازيق",       lat: 30.5877, lon: 31.5020 },
+      { id: "banisuef",name: "بني سويف",       lat: 29.0661, lon: 31.0994 },
+      { id: "sharm",   name: "شرم الشيخ",      lat: 27.9158, lon: 34.3300 },
+      { id: "hurghada",name: "الغردقة",        lat: 27.2579, lon: 33.8116 }
+    ],
+    reminderDefault: "20:00"      // ميعاد التذكير اليومي بالورد
+  },
+
   links: {
     quranAudioSurah: "https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/",
     quranAudioAyah: "https://cdn.islamic.network/quran/audio/128/ar.alafasy/",
@@ -1673,6 +1703,8 @@ window.PAGES = window.PAGES || {};
     // تحديث المواقيت
     fetchTimings().then(() => { route(); document.dispatchEvent(new CustomEvent("timings:ready")); startAdhanWatch(); });
     document.addEventListener("timings:ready", startAdhanWatch);
+    startReminderWatch();
+    if (pushReady()) loadOneSignal();
     refreshLocation().then(() => { route(); document.dispatchEvent(new CustomEvent("timings:ready")); });
   }
 
@@ -1781,6 +1813,85 @@ window.PAGES = window.PAGES || {};
     if (x) x.onclick = () => { S.set("installDismissed", true); d.remove(); };
   }
 
+
+  /* ================= الإشعارات (Web Push عبر OneSignal) ================= */
+  function pushAppId() { return (APP.push && APP.push.appId) || ""; }
+  function pushReady() { return !!pushAppId(); }
+  function pushCityId() { return S.get("pushCity", "cairo"); }
+  function setPushCity(id) { S.set("pushCity", id); syncPushTags(); }
+  function reminderOn() { return S.get("reminderOn", false); }
+  function reminderTime() { return S.get("reminderTime", (APP.push && APP.push.reminderDefault) || "20:00"); }
+  function notifPermission() { return window.Notification ? Notification.permission : "unsupported"; }
+
+  function loadOneSignal() {
+    if (!pushReady() || window.__osLoaded) return;
+    window.__osLoaded = true;
+    window.OneSignalDeferred = window.OneSignalDeferred || [];
+    OneSignalDeferred.push(function (OneSignal) {
+      OneSignal.init({
+        appId: pushAppId(),
+        serviceWorkerPath: (APP.push && APP.push.workerPath) || "OneSignalSDKWorker.js",
+        allowLocalhostAsSecureOrigin: false
+      }).then(function () {
+        try {
+          OneSignal.Notifications.requestPermission();
+          syncPushTags();
+        } catch (e) {}
+      });
+    });
+    var s = document.createElement("script");
+    s.src = "https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js";
+    s.defer = true;
+    document.head.appendChild(s);
+  }
+  function syncPushTags() {
+    if (!pushReady() || !window.OneSignal) return;
+    try {
+      window.OneSignalDeferred = window.OneSignalDeferred || [];
+      OneSignalDeferred.push(function (OneSignal) {
+        OneSignal.User.addTags({
+          city: pushCityId(),
+          reminder: reminderOn() ? "on" : "off",
+          reminder_time: reminderTime(),
+          app: "tareeq-alhuda"
+        });
+      });
+    } catch (e) {}
+  }
+  async function enablePush() {
+    if (!pushReady()) return "disabled";
+    loadOneSignal();
+    if (!window.Notification) return "unsupported";
+    try {
+      const p = await Notification.requestPermission();
+      return p;
+    } catch (e) { return "error"; }
+  }
+
+  /* تذكير الورد — بيشتغل والتطبيق مفتوح فقط (بديل محلي لو الـpush مش متاح) */
+  let reminderTimer = null;
+  function checkReminder() {
+    if (!reminderOn()) return;
+    const now = new Date();
+    const t = reminderTime().split(":");
+    const target = +t[0] * 60 + +t[1];
+    const mins = now.getHours() * 60 + now.getMinutes();
+    const dk = now.getFullYear() + "-" + pad(now.getMonth() + 1) + "-" + pad(now.getDate());
+    const key = "wird_" + dk;
+    if (mins >= target && mins - target < 1 && !S.get(key, false)) {
+      S.set(key, true);
+      toast("حان وقت وردك اليومي من القرآن");
+      if (window.Notification && Notification.permission === "granted") {
+        try { new Notification("حان وقت وردك اليومي", { body: "طريق الهدى — اقرأ وردك من القرآن", tag: "wird" }); } catch (e) {}
+      }
+    }
+  }
+  function startReminderWatch() {
+    if (reminderTimer) return;
+    checkReminder();
+    reminderTimer = setInterval(checkReminder, 30000);
+  }
+
   window.TH = {
     $: $, $$: $$, ar: ar, pad: pad, esc: esc, svg: svg, S: S, toast: toast,
     State: State, PRAYERS: PRAYERS, SERVICES: SERVICES,
@@ -1792,7 +1903,10 @@ window.PAGES = window.PAGES || {};
     stopRadio: stopRadio, applyTheme: applyTheme, toggleTheme: toggleTheme,
     adhanMode: adhanMode, setAdhanMode: setAdhanMode, stopAdhan: stopAdhan, startAdhanWatch: startAdhanWatch,
     ayahGlobal: ayahGlobal, isStandalone: isStandalone, canInstall: canInstall,
-    promptInstall: promptInstall, showInstallBar: showInstallBar
+    promptInstall: promptInstall, showInstallBar: showInstallBar,
+    pushReady: pushReady, enablePush: enablePush, pushCityId: pushCityId, setPushCity: setPushCity,
+    reminderOn: reminderOn, reminderTime: reminderTime, syncPushTags: syncPushTags,
+    loadOneSignal: loadOneSignal, notifPermission: notifPermission, startReminderWatch: startReminderWatch
   };
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
@@ -2942,6 +3056,19 @@ function ayahWord(n){ if(n===1) return "آية"; if(n===2) return "آيتان"; 
           (window.Notification && Notification.permission === "granted" ? "تنبيهات المتصفح مفعّلة ✓" : "تفعيل تنبيهات المتصفح") + "</button>" +
         '<p class="muted" style="margin:10px 0 0;line-height:1.9">الصوت والتنبيه يشتغلوا والتطبيق مفتوح (في المتصفح أو مثبت على الشاشة الرئيسية). لو التطبيق مقفول تمامًا، المتصفح بيمنع تشغيل الصوت وإرسال التنبيه — دي قيود المتصفح نفسه. لو مش عايز صوت، اختار «تنبيه بس».</p>' +
         "</div>" +
+        '<div class="card"><b>الإشعارات</b>' +
+        (TH.pushReady()
+          ? '<p class="muted" style="margin:8px 0">فعّل الإشعارات عشان يوصلك الأذان في معاد كل صلاة وتذكير بالورد اليومي — حتى والتطبيق مقفول.</p>' +
+            '<button class="btn-soft" id="pushBtn" style="width:100%">' +
+              (TH.notifPermission() === "granted" ? "الإشعارات مفعّلة ✓" : "تفعيل الإشعارات") + "</button>"
+          : '<p class="muted" style="margin:8px 0;line-height:1.9">الإشعارات لسه مش مربوطة بخدمة الإرسال. لحد ما تتربط، التطبيق بيوريك تنبيه الأذان وتذكير الورد وهو مفتوح بس.</p>') +
+        '<div class="field mt8"><label>مدينتك (لمعاد الأذان)</label><select id="pushCity">' +
+          APP.push.cities.map((c) => '<option value="' + c.id + '"' + (TH.pushCityId() === c.id ? " selected" : "") + ">" + esc(c.name) + "</option>").join("") +
+        "</select></div>" +
+        '<div class="row between mt8"><span>تذكير الورد اليومي</span><button class="btn-soft" id="remToggle">' + (TH.reminderOn() ? "مفعّل" : "مقفول") + "</button></div>" +
+        '<div class="field mt8"><label>ميعاد التذكير</label><input id="remTime" type="time" value="' + esc(TH.reminderTime()) + '" /></div>' +
+        '<p class="muted" style="margin:8px 0 0;line-height:1.9">التنبيه جوّه التطبيق بيشتغل والتطبيق مفتوح. الإشعارات الحقيقية (والتطبيق مقفول) محتاجة إذن الإشعارات من المتصفح.</p>' +
+        "</div>" +
         '<div class="card"><b>تثبيت التطبيق</b>' +
         '<p class="muted" style="margin:8px 0">ثبّت «' + esc(APP.name) + '» على شاشتك الرئيسية وافتحه كتطبيق مستقل بدون شريط المتصفح.</p>' +
         '<button class="btn-primary" id="installBtn" style="width:100%">ثبّت التطبيق</button>' +
@@ -2984,6 +3111,23 @@ function ayahWord(n){ if(n===1) return "آية"; if(n===2) return "آيتان"; 
           else toast("التنبيهات مرفوضة — فعّلها من إعدادات المتصفح");
         } catch (e) { toast("تعذر تفعيل التنبيهات"); }
       };
+      const pb = $("#pushBtn");
+      if (pb) pb.onclick = async () => {
+        const r = await TH.enablePush();
+        if (r === "granted") { toast("تم تفعيل الإشعارات"); TH.render("settings", ""); }
+        else if (r === "denied") toast("المتصفح رفض الإشعارات — فعّلها من إعدادات الموقع");
+        else if (r === "disabled") toast("خدمة الإشعارات لسه مش مربوطة");
+      };
+      const pc = $("#pushCity");
+      if (pc) pc.onchange = () => { TH.setPushCity(pc.value); toast("تم حفظ مدينتك"); };
+      const rt = $("#remToggle");
+      if (rt) rt.onclick = () => {
+        TH.S.set("reminderOn", !TH.reminderOn());
+        TH.syncPushTags();
+        TH.render("settings", "");
+      };
+      const rtm = $("#remTime");
+      if (rtm) rtm.onchange = () => { TH.S.set("reminderTime", rtm.value || "20:00"); TH.syncPushTags(); toast("تم حفظ الميعاد"); };
       const ib = $("#installBtn"), ih = $("#installHint");
       if (ib) ib.onclick = async () => {
         if (TH.isStandalone()) { toast("التطبيق مثبت بالفعل"); return; }
