@@ -688,6 +688,23 @@ html[data-theme="dark"] .ms-basmala { color: var(--gold-soft); }
 .brand h1 { font-size: 19px !important; line-height: 1.35; font-weight: 800; }
 .splash h1 { font-size: 24px !important; line-height: 1.5; max-width: 300px; margin: 12px auto 6px; }
 
+/* ---------- المصحف: صفحة قد الشاشة بدون سكرول ---------- */
+.ms-view {
+  position: fixed; inset: 0;
+  bottom: calc(var(--nav-h) + var(--safe-b));
+  display: flex; flex-direction: column;
+  background: var(--bg); z-index: 30;
+}
+.ms-view .page-head { flex: 0 0 auto; }
+.ms-top {
+  flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between;
+  padding: 0 14px 8px;
+}
+.ms-frame { flex: 1 1 auto; min-height: 0; padding: 0 12px 6px; display: flex; }
+.ms-frame .mushaf { flex: 1 1 auto; min-height: 0; display: flex; padding: 12px 14px 14px; }
+.ms-frame .mushaf-page { flex: 1 1 auto; min-height: 0; overflow: hidden; line-height: 1.95; }
+.ms-view .ms-bar { position: static; flex: 0 0 auto; background: transparent; border-top: none; padding: 6px 12px 10px; }
+
 </style>
 </head>
 <body>
@@ -1720,24 +1737,38 @@ function ayahWord(n){ if(n===1) return "آية"; if(n===2) return "آيتان"; 
     p = Math.min(MP.total, Math.max(1, p | 0));
     const jz = juzOfIndex(MP.starts[p - 1]);
     const names = pageSurahNums(p).map((n) => SURAHS[n - 1].name).join(" • ");
-    const fs = State.quranFont || 22;
-    return '<div class="page-head">' +
-      '<button class="back-btn" data-go="quran">' + svg("right") + "</button>" +
-      '<h2 id="msTitle" style="font-size:16px">' + esc(names) + "</h2>" +
-      '<button class="back-btn" id="fsBtn"><span style="font-size:13px;font-weight:700">أ+</span></button>' +
+    return '<div class="ms-view">' +
+      '<div class="page-head">' +
+        '<button class="back-btn" data-go="quran">' + svg("right") + "</button>" +
+        '<h2 id="msTitle" style="font-size:16px">' + esc(names) + "</h2>" +
+        '<span style="width:38px"></span>' +
       "</div>" +
-      '<div class="page-body" style="padding-bottom:8px">' +
-        '<div class="row between" style="margin-bottom:8px">' +
-          '<span class="badge" id="msJuz">الجزء ' + ar(jz) + "</span>" +
-          '<button class="btn-soft" id="playSurah">' + svg("play") + " تلاوة</button>" +
-        "</div>" +
-        '<div class="mushaf" id="mushaf"><div class="mushaf-page" id="mpage" style="font-size:' + fs + 'px">' + mushafPageHTML(p) + "</div></div>" +
-      "</div>" +
+      '<div class="ms-top"><span class="badge" id="msJuz">الجزء ' + ar(jz) + "</span>" +
+        '<button class="btn-soft" id="playSurah">' + svg("play") + " تلاوة</button></div>" +
+      '<div class="ms-frame"><div class="mushaf" id="mushaf"><div class="mushaf-page" id="mpage">' +
+        mushafPageHTML(p) + "</div></div></div>" +
       '<div class="ms-bar">' +
         '<button class="ms-nav" id="pgPrev">' + svg("right") + " السابق</button>" +
         '<button class="ms-no" id="pgJump">صفحة ' + ar(p) + " / " + ar(MP.total) + "</button>" +
         '<button class="ms-nav" id="pgNext">التالي <span class="flip">' + svg("right") + "</span></button>" +
-      "</div>";
+      "</div></div>";
+  }
+
+  /* ملاءمة الصفحة للشاشة: أكبر خط يخلي الصفحة تدخل كاملة بدون سكرول */
+  function fitMushafPage() {
+    const box = document.getElementById("mpage");
+    if (!box) return;
+    const maxFs = 28, minFs = 10;
+    box.style.fontSize = maxFs + "px";
+    if (box.scrollHeight <= box.clientHeight + 1) return;
+    let lo = minFs, hi = maxFs, best = minFs;
+    for (let i = 0; i < 9; i++) {
+      const mid = (lo + hi) / 2;
+      box.style.fontSize = mid + "px";
+      if (box.scrollHeight <= box.clientHeight + 1) { best = mid; lo = mid; }
+      else { hi = mid; }
+    }
+    box.style.fontSize = Math.floor(best * 10) / 10 + "px";
   }
 
   function mushafInit(p) {
@@ -1756,7 +1787,7 @@ function ayahWord(n){ if(n===1) return "آية"; if(n===2) return "آيتان"; 
       S.set("lastPage", cur);
       if (playBtn) playBtn.innerHTML = svg("play") + " تلاوة";
       if (audio) { audio.pause(); audio = null; }
-      window.scrollTo({ top: 0, behavior: "smooth" });
+      requestAnimationFrame(fitMushafPage);
     }
     function go(d) {
       const nx = cur + d;
@@ -1782,12 +1813,14 @@ function ayahWord(n){ if(n===1) return "آية"; if(n===2) return "آيتان"; 
         .catch(() => toast("تعذر تشغيل التلاوة — تحقق من الاتصال"));
       audio.onended = () => { playBtn.innerHTML = svg("play") + " تلاوة"; };
     };
-    const fsBtn = $("#fsBtn");
-    if (fsBtn) fsBtn.onclick = () => {
-      State.quranFont = (State.quranFont || 22) >= 32 ? 18 : (State.quranFont || 22) + 2;
-      S.set("quranFont", State.quranFont);
-      if (mpage) mpage.style.fontSize = State.quranFont + "px";
-    };
+    if (window.__msFit) {
+      window.removeEventListener("resize", window.__msFit);
+      window.removeEventListener("orientationchange", window.__msFit);
+    }
+    window.__msFit = () => requestAnimationFrame(fitMushafPage);
+    window.addEventListener("resize", window.__msFit);
+    window.addEventListener("orientationchange", window.__msFit);
+    requestAnimationFrame(fitMushafPage);
     if (mpage) mpage.addEventListener("click", (e) => {
       const a = e.target.closest(".ayah");
       if (!a) return;
