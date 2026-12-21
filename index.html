@@ -3089,7 +3089,8 @@ function ayahWord(n){ if(n===1) return "آية"; if(n===2) return "آيتان"; 
   PAGES.radio = {
     render() {
       return head("إذاعة القرآن", "home") + '<div class="page-body">' +
-        '<div class="player"><button id="rPlay">' + svg("play") + '</button><div class="pinfo"><b id="rName">اختر إذاعة</b><span id="rDesc">بث مباشر</span></div></div>' +
+        '<div class="player"><button id="rPlay">' + svg("play") + '</button><div class="pinfo"><b id="rName">اختر إذاعة</b><span id="rDesc">بث مباشر — محتاج إنترنت</span></div></div>' +
+        '<div class="card" style="margin-top:10px"><p class="muted" style="margin:0;line-height:1.9">الإذاعة بث مباشر من الإنترنت، فمحتاجة اتصال شغّال. مفيش تحميل للإذاعة — لو عايز تسمع أوفلاين، حمّل السورة من صفحة المصحف بزرار «تحميل» وهتشتغل من غير نت.</p></div>' +
         '<div class="mt12">' +
         window.RADIO.map((r, i) =>
           '<div class="list-item" data-st="' + i + '"><div class="li-num">' + svg("radio") + "</div>" +
@@ -3105,14 +3106,25 @@ function ayahWord(n){ if(n===1) return "آية"; if(n===2) return "آيتان"; 
       $$("[data-st]").forEach((row) => {
         row.onclick = () => {
           const st = window.RADIO[+row.dataset.st];
+          if (!navigator.onLine) {
+            toast("الإذاعة بث مباشر ومحتاجة إنترنت — اتصل بالنت الأول");
+            if ($("#rDesc")) $("#rDesc").textContent = "مفيش اتصال بالإنترنت";
+            return;
+          }
           TH.stopRadio();
           const a = new Audio(st.u);
           TH.setRadio(a);
           cur = st;
           $("#rName").textContent = st.t;
-          $("#rDesc").textContent = st.d;
-          a.play().then(() => setUI(true)).catch(() => toast("تعذر تشغيل هذا البث"));
-          a.onerror = () => toast("هذا البث لا يعمل الآن");
+          $("#rDesc").textContent = "بيحمّل البث…";
+          const fail = () => {
+            setUI(false);
+            $("#rDesc").textContent = "البث مش شغال — جرّب إذاعة تانية أو اتأكد من النت";
+            toast("تعذر تشغيل البث — محتاج إنترنت");
+          };
+          a.play().then(() => { setUI(true); $("#rDesc").textContent = st.d + " — بث مباشر"; }).catch(fail);
+          a.onerror = fail;
+          a.onstalled = () => { if ($("#rDesc")) $("#rDesc").textContent = "البث بطيء — بيحاول يكمل…"; };
         };
       });
       if (btn) btn.onclick = () => {
