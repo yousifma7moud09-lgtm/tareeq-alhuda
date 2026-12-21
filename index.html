@@ -8,6 +8,9 @@
 <meta name="theme-color" content="#0a3a2a" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="طريق الهدى" />
+<link rel="manifest" href="manifest.json" />
+<link rel="icon" href="icon-192.png" type="image/png" />
+<link rel="apple-touch-icon" href="icon-192.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <style>
@@ -712,10 +715,61 @@ html[data-theme="dark"] .ms-basmala { color: var(--gold-soft); }
 }
 .ms-frame { flex: 1 1 auto; min-height: 0; padding: 0 4px 2px; display: flex; }
 .ms-frame .mushaf { flex: 1 1 auto; min-height: 0; display: flex; padding: 6px 6px 8px; }
-.ms-frame .mushaf-page { flex: 1 1 auto; min-height: 0; overflow: hidden; line-height: 1.7; }
+.ms-frame .mushaf-page { flex: 1 1 auto; min-height: 0; overflow: hidden; line-height: 1.6; }
 .ms-view .ms-bar { position: static; flex: 0 0 auto; background: transparent; border-top: none; padding: 4px 10px 6px; }
 
 .splash h1 { font-size: 21px !important; line-height: 1.6; max-width: 290px; margin: 12px auto 6px; }
+
+/* ---------- أزرار مجموعة (الأذان) ---------- */
+.seg { display: flex; gap: 6px; background: var(--green-50); border: 1px solid var(--line); border-radius: 12px; padding: 4px; }
+.seg-btn {
+  flex: 1 1 0; padding: 9px 4px; border: none; border-radius: 9px; background: transparent;
+  font-family: inherit; font-size: 12.5px; font-weight: 700; color: var(--green-700);
+}
+.seg-btn.on { background: var(--green-700); color: #fff; }
+
+/* ---------- تنبيه الأذان داخل التطبيق ---------- */
+.adhan-alert {
+  position: fixed; inset-inline: 10px; top: 10px; z-index: 1200;
+  display: flex; align-items: center; gap: 10px;
+  background: #0a3a2a; color: #eaf7f0; border: 1px solid rgba(243,217,139,.5);
+  border-radius: 14px; padding: 12px 14px; box-shadow: 0 10px 28px rgba(4,26,19,.35);
+  animation: aaIn .25s ease;
+}
+@keyframes aaIn { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+.adhan-alert .aa-main { flex: 1 1 auto; display: flex; flex-direction: column; gap: 3px; }
+.adhan-alert .aa-main b { font-size: 13.5px; color: #f3d98b; }
+.adhan-alert .aa-main span { font-size: 12px; color: #cfe6da; }
+.adhan-alert .aa-stop {
+  background: #f3d98b; color: #0a3a2a; border: none; border-radius: 999px;
+  padding: 8px 12px; font-family: inherit; font-size: 12px; font-weight: 800;
+}
+.adhan-alert .aa-x { background: none; border: none; color: #a9c9bb; font-size: 15px; padding: 2px 4px; }
+
+/* ---------- شريط تثبيت التطبيق ---------- */
+.install-bar {
+  position: fixed; inset-inline: 10px; bottom: calc(var(--nav-h) + var(--safe-b) + 10px); z-index: 900;
+  display: flex; align-items: center; gap: 10px;
+  background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+  padding: 10px 12px; box-shadow: 0 8px 24px rgba(6,40,29,.12);
+}
+.install-bar .ib-ic svg { width: 22px; height: 22px; color: var(--gold); }
+.install-bar .ib-main { flex: 1 1 auto; display: flex; flex-direction: column; gap: 2px; }
+.install-bar .ib-main b { font-size: 12.5px; color: var(--green-700); }
+.install-bar .ib-main span { font-size: 11px; color: var(--muted); }
+.install-bar .ib-go {
+  background: var(--green-700); color: #fff; border: none; border-radius: 999px;
+  padding: 8px 14px; font-family: inherit; font-size: 12px; font-weight: 800;
+}
+.install-bar .ib-x { background: none; border: none; color: var(--muted); font-size: 14px; }
+html[data-theme="dark"] .install-bar .ib-main b { color: var(--gold-soft); }
+
+/* ---------- مؤشر الآية أثناء التلاوة في المصحف ---------- */
+.mushaf-page .ayah.playing {
+  background: rgba(36,133,95,.14);
+  border-radius: 6px;
+  box-shadow: 0 0 0 2px rgba(36,133,95,.18);
+}
 
 </style>
 </head>
@@ -772,6 +826,11 @@ window.APP = {
     ishaAngle: 17.5,
     country: "Egypt",
     city: "القاهرة"
+  },
+
+  // الأذان: ملف صوتي من مصدر عام موثوق
+  adhan: {
+    url: "https://www.islamcan.com/audio/adhan/azan1.mp3"
   },
 
   links: {
@@ -1225,6 +1284,7 @@ window.PAGES = window.PAGES || {};
     plus: '<path d="M12 5v14M5 12h14"/>',
     minus: '<path d="M5 12h14"/>',
     copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/>',
+    download: '<path d="M12 4v11"/><path d="M8 11l4 4 4-4"/><path d="M5 20h14"/>',
     gift: '<rect x="3" y="8" width="18" height="13" rx="2"/><path d="M3 12h18M12 8v13"/><path d="M12 8S9 3 7 5s2 3 5 3 5-1 3-3-3 3-3 3z"/>'
   };
   const svg = (n, cls) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"' + (cls ? ' class="' + cls + '"' : "") + ">" + (P[n] || "") + "</svg>";
@@ -1609,8 +1669,114 @@ window.PAGES = window.PAGES || {};
     route();
     window.addEventListener("hashchange", route);
     // تحديث المواقيت
-    fetchTimings().then(() => { route(); document.dispatchEvent(new CustomEvent("timings:ready")); });
+    fetchTimings().then(() => { route(); document.dispatchEvent(new CustomEvent("timings:ready")); startAdhanWatch(); });
+    document.addEventListener("timings:ready", startAdhanWatch);
     refreshLocation().then(() => { route(); document.dispatchEvent(new CustomEvent("timings:ready")); });
+  }
+
+
+  /* ================= الأذان والتنبيهات ================= */
+  function adhanMode() { return S.get("adhan", "full"); }
+  function setAdhanMode(m) { S.set("adhan", m); }
+
+  let adhanAudio = null;
+  function stopAdhan() {
+    if (adhanAudio) { try { adhanAudio.pause(); } catch (e) {} adhanAudio = null; }
+    const b = document.getElementById("adhanAlert"); if (b) b.remove();
+  }
+  function playAdhan() {
+    try {
+      adhanAudio = new Audio(APP.adhan.url);
+      const r = adhanAudio.play();
+      if (r && r.catch) r.catch(() => toast("المتصفح منع تشغيل الصوت — اضغط في أي مكان في الصفحة"));
+    } catch (e) {}
+  }
+  function adhanBanner(p) {
+    const old = document.getElementById("adhanAlert"); if (old) old.remove();
+    const d = document.createElement("div");
+    d.id = "adhanAlert"; d.className = "adhan-alert";
+    d.innerHTML = '<div class="aa-main"><b>حان الآن وقت صلاة ' + esc(p.label) + "</b><span>" +
+      esc(fmt12(State.timings ? State.timings[p.key] : null)) + "</span></div>" +
+      '<button class="aa-stop" id="aaStop">إيقاف الأذان</button>' +
+      '<button class="aa-x" id="aaClose" aria-label="إغلاق">✕</button>';
+    document.body.appendChild(d);
+    const st = document.getElementById("aaStop");
+    if (st) st.onclick = stopAdhan;
+    const x = document.getElementById("aaClose");
+    if (x) x.onclick = () => d.remove();
+    setTimeout(() => { if (document.body.contains(d)) d.remove(); }, 300000);
+  }
+  function fireAdhan(p) {
+    const mode = adhanMode();
+    if (mode === "off") return;
+    if (mode === "full") playAdhan();
+    adhanBanner(p);
+    if (window.Notification && Notification.permission === "granted") {
+      try {
+        new Notification("حان وقت صلاة " + p.label, { body: "طريق الهدى — مواقيت الصلاة", tag: "adhan-" + p.key });
+      } catch (e) {}
+    }
+  }
+  let adhanTimer = null;
+  function checkAdhan() {
+    const t = State.timings; if (!t) return;
+    const now = new Date();
+    const mins = now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
+    const dk = now.getFullYear() + "-" + pad(now.getMonth() + 1) + "-" + pad(now.getDate());
+    PRAYERS.forEach((p) => {
+      if (p.key === "Sunrise") return;
+      const v = t[p.key]; if (v == null) return;
+      if (mins >= v && mins - v < 1.2) {
+        const k = "adhan_" + dk + "_" + p.key;
+        if (S.get(k, false)) return;
+        S.set(k, true);
+        fireAdhan(p);
+      }
+    });
+  }
+  function startAdhanWatch() {
+    if (adhanTimer) return;
+    checkAdhan();
+    adhanTimer = setInterval(checkAdhan, 20000);
+    document.addEventListener("visibilitychange", checkAdhan);
+  }
+
+  /* ================= رقم الآية العام (للتلاوة) ================= */
+  function ayahOffset(s) {
+    if (!window.__ayOff) {
+      const o = {}; let n = 0;
+      (window.SURAHS || []).forEach((su) => { o[su.n] = n; n += su.ayahs.length; });
+      window.__ayOff = o;
+    }
+    return window.__ayOff[s] || 0;
+  }
+  function ayahGlobal(s, a) { return ayahOffset(s) + a; }
+
+  /* ================= تثبيت التطبيق (PWA) ================= */
+  let installEvt = null;
+  window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installEvt = e; showInstallBar(); });
+  function isStandalone() {
+    return (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true;
+  }
+  function canInstall() { return !!installEvt; }
+  function promptInstall() {
+    if (!installEvt) return Promise.resolve(false);
+    installEvt.prompt();
+    return Promise.resolve(installEvt.userChoice).catch(() => null).then(() => { installEvt = null; return true; });
+  }
+  function showInstallBar() {
+    if (isStandalone() || S.get("installDismissed", false) || document.getElementById("installBar")) return;
+    const d = document.createElement("div");
+    d.id = "installBar"; d.className = "install-bar";
+    d.innerHTML = '<span class="ib-ic">' + svg("download") + "</span>" +
+      '<div class="ib-main"><b>ثبّت «' + esc(APP.name) + '»</b><span>يفتح كتطبيق مستقل بدون شريط المتصفح</span></div>' +
+      '<button class="ib-go" id="ibGo">تثبيت</button>' +
+      '<button class="ib-x" id="ibX" aria-label="إغلاق">✕</button>';
+    document.body.appendChild(d);
+    const go = document.getElementById("ibGo");
+    if (go) go.onclick = () => { promptInstall().then(() => { const b = document.getElementById("installBar"); if (b) b.remove(); }); };
+    const x = document.getElementById("ibX");
+    if (x) x.onclick = () => { S.set("installDismissed", true); d.remove(); };
   }
 
   window.TH = {
@@ -1621,7 +1787,10 @@ window.PAGES = window.PAGES || {};
     geolocate: geolocate, refreshLocation: refreshLocation, render: render,
     getSurahAudio: () => surahAudio, setSurahAudio: (a) => { surahAudio = a; },
     getRadio: () => radioAudio, setRadio: (a) => { radioAudio = a; },
-    stopRadio: stopRadio, applyTheme: applyTheme, toggleTheme: toggleTheme
+    stopRadio: stopRadio, applyTheme: applyTheme, toggleTheme: toggleTheme,
+    adhanMode: adhanMode, setAdhanMode: setAdhanMode, stopAdhan: stopAdhan, startAdhanWatch: startAdhanWatch,
+    ayahGlobal: ayahGlobal, isStandalone: isStandalone, canInstall: canInstall,
+    promptInstall: promptInstall, showInstallBar: showInstallBar
   };
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
@@ -1749,7 +1918,10 @@ function ayahWord(n){ if(n===1) return "آية"; if(n===2) return "آيتان"; 
         '<span style="width:38px"></span>' +
       "</div>" +
       '<div class="ms-top"><span class="badge" id="msJuz">الجزء ' + ar(jz) + "</span>" +
-        '<button class="btn-soft" id="playSurah">' + svg("play") + " تلاوة</button></div>" +
+        '<div class="row" style="gap:6px">' +
+          '<button class="btn-soft" id="msMode">' + (TH.S.get("msMode", "surah") === "ayah" ? "آية آية" : "السورة") + "</button>" +
+          '<button class="btn-soft" id="playSurah">' + svg("play") + " تلاوة</button>" +
+        "</div></div>" +
       '<div class="ms-frame"><div class="mushaf" id="mushaf"><div class="mushaf-page" id="mpage">' +
         mushafPageHTML(p) + "</div></div></div>" +
       '<div class="ms-bar">' +
@@ -1792,7 +1964,17 @@ function ayahWord(n){ if(n===1) return "آية"; if(n===2) return "آيتان"; 
       S.set("lastPage", cur);
       if (playBtn) playBtn.innerHTML = svg("play") + " تلاوة";
       if (audio) { audio.pause(); audio = null; }
+      clearPlaying();
       requestAnimationFrame(fitMushafPage);
+    }
+    function clearPlaying() {
+      if (!mpage) return;
+      mpage.querySelectorAll(".ayah.playing").forEach((e) => e.classList.remove("playing"));
+    }
+    function stopAll() {
+      if (audio) { try { audio.pause(); } catch (e) {} audio = null; }
+      clearPlaying();
+      if (playBtn) playBtn.innerHTML = svg("play") + " تلاوة";
     }
     function go(d) {
       const nx = cur + d;
@@ -1809,14 +1991,49 @@ function ayahWord(n){ if(n===1) return "آية"; if(n===2) return "آيتان"; 
       const n = parseInt(String(v).replace(/[٠-٩]/g, (d) => AR_DIGITS.indexOf(d)), 10);
       if (n >= 1 && n <= MP.total) { cur = n; paint(); } else toast("رقم صفحة غير صحيح");
     };
-    if (playBtn) playBtn.onclick = () => {
-      if (audio && !audio.paused) { audio.pause(); playBtn.innerHTML = svg("play") + " تلاوة"; return; }
+    let mode = TH.S.get("msMode", "surah");
+    const modeBtn = $("#msMode");
+    function setMode(m) {
+      mode = m; TH.S.set("msMode", m);
+      if (modeBtn) modeBtn.textContent = m === "ayah" ? "آية آية" : "السورة";
+    }
+    setMode(mode);
+    if (modeBtn) modeBtn.onclick = () => { stopAll(); setMode(mode === "ayah" ? "surah" : "ayah"); };
+
+    function playSurah() {
       const n = pageSurahNums(cur)[0];
       audio = new Audio(APP.links.quranAudioSurah + n + ".mp3");
       TH.setSurahAudio(audio);
       audio.play().then(() => { playBtn.innerHTML = svg("pause") + " إيقاف"; })
-        .catch(() => toast("تعذر تشغيل التلاوة — تحقق من الاتصال"));
-      audio.onended = () => { playBtn.innerHTML = svg("play") + " تلاوة"; };
+        .catch(() => { toast("تعذر تشغيل التلاوة — تحقق من الاتصال"); stopAll(); });
+      audio.onended = () => stopAll();
+    }
+    function playAyahFrom(startIdx) {
+      const els = Array.from(mpage.querySelectorAll(".ayah"));
+      if (!els.length) { toast("لا توجد آيات في هذه الصفحة"); return; }
+      let i = startIdx || 0;
+      const step = () => {
+        if (i >= els.length) {
+          stopAll();
+          if (cur < MP.total) { go(1); setTimeout(() => { if (mpage.querySelectorAll(".ayah").length) playAyahFrom(0); }, 900); }
+          return;
+        }
+        const el = els[i];
+        clearPlaying();
+        el.classList.add("playing");
+        const s = +el.dataset.s, a = +el.dataset.a;
+        audio = new Audio(APP.links.quranAudioAyah + TH.ayahGlobal(s, a) + ".mp3");
+        TH.setSurahAudio(audio);
+        playBtn.innerHTML = svg("pause") + " إيقاف";
+        audio.onended = () => { i++; step(); };
+        audio.onerror = () => { toast("تعذر تشغيل التلاوة — تحقق من الاتصال"); stopAll(); };
+        audio.play().catch(() => { toast("تعذر تشغيل التلاوة — اضغط تاني"); stopAll(); });
+      };
+      step();
+    }
+    if (playBtn) playBtn.onclick = () => {
+      if (audio && !audio.paused) { stopAll(); return; }
+      if (mode === "ayah") playAyahFrom(0); else playSurah();
     };
     if (window.__msFit) {
       window.removeEventListener("resize", window.__msFit);
@@ -2714,6 +2931,20 @@ function ayahWord(n){ if(n===1) return "آية"; if(n===2) return "آيتان"; 
         "</select></div>" +
         '<button class="btn-soft" id="saveMethod">حفظ وإعادة الحساب</button>' +
         "</div>" +
+        '<div class="card"><b>الأذان والتنبيهات</b>' +
+        '<div class="seg mt8" id="adhanSeg">' +
+          [["full", "أذان كامل"], ["notify", "تنبيه بس"], ["off", "مقفول"]].map((m) =>
+            '<button class="seg-btn' + (TH.adhanMode() === m[0] ? " on" : "") + '" data-adhan="' + m[0] + '">' + m[1] + "</button>").join("") +
+        "</div>" +
+        '<button class="btn-soft mt8" id="notifBtn" style="width:100%">' +
+          (window.Notification && Notification.permission === "granted" ? "تنبيهات المتصفح مفعّلة ✓" : "تفعيل تنبيهات المتصفح") + "</button>" +
+        '<p class="muted" style="margin:10px 0 0;line-height:1.9">الصوت والتنبيه يشتغلوا والتطبيق مفتوح (في المتصفح أو مثبت على الشاشة الرئيسية). لو التطبيق مقفول تمامًا، المتصفح بيمنع تشغيل الصوت وإرسال التنبيه — دي قيود المتصفح نفسه. لو مش عايز صوت، اختار «تنبيه بس».</p>' +
+        "</div>" +
+        '<div class="card"><b>تثبيت التطبيق</b>' +
+        '<p class="muted" style="margin:8px 0">ثبّت «' + esc(APP.name) + '» على شاشتك الرئيسية وافتحه كتطبيق مستقل بدون شريط المتصفح.</p>' +
+        '<button class="btn-primary" id="installBtn" style="width:100%">ثبّت التطبيق</button>' +
+        '<p class="muted" id="installHint" style="margin:8px 0 0"></p>' +
+        "</div>" +
         '<div class="card"><b>عن التطبيق</b>' +
         '<p style="margin:8px 0 0">' + esc(APP.name) + " — " + esc(APP.tagline) + "</p>" +
         (APP.dedication.length ? '<p class="muted" style="margin:6px 0 0">' + esc(APP.dedication[0]) + "</p>" : "") +
@@ -2735,6 +2966,32 @@ function ayahWord(n){ if(n===1) return "آية"; if(n===2) return "آيتان"; 
         await TH.fetchTimings();
         toast("تم تحديث طريقة الحساب");
       };
+      document.querySelectorAll("[data-adhan]").forEach((b) => {
+        b.onclick = () => {
+          TH.setAdhanMode(b.dataset.adhan);
+          if (b.dataset.adhan === "off") TH.stopAdhan();
+          TH.render("settings", "");
+        };
+      });
+      const nb = $("#notifBtn");
+      if (nb) nb.onclick = async () => {
+        if (!window.Notification) { toast("المتصفح ده مش بيدعم التنبيهات"); return; }
+        try {
+          const r = await Notification.requestPermission();
+          if (r === "granted") { toast("تم تفعيل التنبيهات"); TH.render("settings", ""); }
+          else toast("التنبيهات مرفوضة — فعّلها من إعدادات المتصفح");
+        } catch (e) { toast("تعذر تفعيل التنبيهات"); }
+      };
+      const ib = $("#installBtn"), ih = $("#installHint");
+      if (ib) ib.onclick = async () => {
+        if (TH.isStandalone()) { toast("التطبيق مثبت بالفعل"); return; }
+        const ok = await TH.promptInstall();
+        if (!ok && ih) {
+          ih.textContent = /iphone|ipad|ipod/i.test(navigator.userAgent)
+            ? "من سفاري: اضغط زرار المشاركة ⤴ ثم «إضافة إلى الشاشة الرئيسية»."
+            : "من قائمة المتصفح ⋮ اختار «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».";
+        }
+      };
       const ca = $("#clearAll");
       if (ca) ca.onclick = () => {
         if (confirm("سيتم مسح بياناتك المحفوظة على هذا الجهاز. متابعة؟")) {
@@ -2746,6 +3003,11 @@ function ayahWord(n){ if(n===1) return "آية"; if(n===2) return "آيتان"; 
   };
 })();
 
+</script>
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js").catch(function () {}); });
+}
 </script>
 </body>
 </html>
