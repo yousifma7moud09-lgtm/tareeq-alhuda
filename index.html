@@ -2493,8 +2493,8 @@ function ayahWord(n){ if(n===1) return "آية"; if(n===2) return "آيتان"; 
 
   /* ============ المسبحة ============ */
   const TASBIH_PRESETS = [
-    { t: "سُبْحَانَ اللَّهِ", target: 33 },
     { t: "الْحَمْدُ لِلَّهِ", target: 33 },
+    { t: "سُبْحَانَ اللَّهِ", target: 33 },
     { t: "اللَّهُ أَكْبَرُ", target: 34 },
     { t: "لَا إِلَهَ إِلَّا اللَّهُ", target: 100 },
     { t: "أَسْتَغْفِرُ اللَّهَ", target: 100 },
@@ -2504,7 +2504,11 @@ function ayahWord(n){ if(n===1) return "آية"; if(n===2) return "آيتان"; 
 
   PAGES.tasbih = {
     render() {
+      // كل مرة تفتح الصفحة: الذكر الافتراضي «الحمد لله» (أول القايمة) والعداد من صفر
       const st = S.get("tasbih", { i: 0, n: 0, total: 0 });
+      st.i = 0;
+      st.n = 0;
+      S.set("tasbih", st);
       const p = TASBIH_PRESETS[st.i] || TASBIH_PRESETS[0];
       return head("المسبحة الذكية", "home") +
         '<div class="page-body tasbih-wrap">' +
@@ -2523,6 +2527,7 @@ function ayahWord(n){ if(n===1) return "آية"; if(n===2) return "آيتان"; 
     },
     init() {
       let st = S.get("tasbih", { i: 0, n: 0, total: 0 });
+      st.i = 0; st.n = 0;
       const p = () => TASBIH_PRESETS[st.i] || TASBIH_PRESETS[0];
       const upd = () => {
         $("#tCount").textContent = ar(st.n);
