@@ -703,11 +703,12 @@ html[data-theme="dark"] .ms-basmala { color: var(--gold-soft); }
 
 /* ---------- المصحف: صفحة قد الشاشة بدون سكرول ---------- */
 .ms-view {
-  position: fixed; inset: 0;
-  bottom: calc(var(--nav-h) + var(--safe-b));
+  position: fixed; inset: 0; height: 100dvh; min-height: 100dvh;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
   display: flex; flex-direction: column;
-  background: var(--bg); z-index: 30;
+  background: var(--bg); z-index: 60;
 }
+html.ms-open .bottom-nav { display: none !important; }
 .ms-view .page-head { flex: 0 0 auto; }
 .ms-top {
   flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between;
@@ -1493,6 +1494,7 @@ window.PAGES = window.PAGES || {};
     app.innerHTML = page.render(arg);
     const nav = $("#bottom-nav");
     if (nav) nav.style.display = page.nav === false ? "none" : "grid";
+    document.documentElement.classList.toggle("ms-open", key === "quran" && !!arg);
     $$(".bn-item").forEach((b) => b.classList.toggle("active", b.dataset.k === (page.navKey || key)));
     if (page.init) page.init(arg);
     if (key !== "quran") stopSurahAudio();
@@ -1855,7 +1857,7 @@ function ayahWord(n){ if(n===1) return "آية"; if(n===2) return "آيتان"; 
     let html = "", lastS = 0;
     for (let i = r[0]; i < r[1]; i++) {
       const v = FLAT[i];
-      if (v.s !== lastS) {
+      if (v.a === 1) {
         lastS = v.s;
         html += '<div class="ms-surah">سورة ' + esc(SURAHS[v.s - 1].name) + "</div>";
         if (v.s !== 1 && v.s !== 9) html += '<div class="ms-basmala">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div>';
