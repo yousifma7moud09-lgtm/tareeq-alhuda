@@ -1,9 +1,14 @@
 /* service worker — التطبيق يشتغل أوفلاين بالكامل */
-const VERSION = "tareeq-alhuda-v4";
+const VERSION = "tareeq-alhuda-v5";
 const CORE = "./index.html";
 const PRECACHE = [
   "./", "./index.html", "./manifest.json",
-  "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png"
+  "./icon-192.png", "./icon-512.png", "./icon-maskable-512.png",
+  "./assets/css/style.css",
+  "./assets/js/config.js", "./assets/js/prayer-local.js",
+  "./assets/js/quran-data.js", "./assets/js/quran-pages.js",
+  "./assets/js/content-dhikr.js", "./assets/js/content-knowledge.js",
+  "./assets/js/app-core.js", "./assets/js/app-pages1.js", "./assets/js/app-pages2.js"
 ];
 const AUDIO_CACHE = "th-audio-v1";
 
