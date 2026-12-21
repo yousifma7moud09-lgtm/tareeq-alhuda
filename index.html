@@ -627,6 +627,10 @@ html[data-theme="dark"] .ded-banner { color: var(--gold-soft); }
 .ps-item b { font-size: 12px; }
 .ps-item span { font-size: 10.5px; }
 
+/* ---------- صفحة مشاركة الأجر ---------- */
+.share-orn { display: grid; place-items: center; margin-bottom: 6px; }
+.share-orn svg { width: 54px; height: 54px; color: var(--gold); }
+
 </style>
 </head>
 <body>
@@ -2371,7 +2375,7 @@ window.PAGES = window.PAGES || {};
       const url = location.origin + location.pathname;
       return head("مشاركة الأجر", "home") + '<div class="page-body">' +
         '<div class="card center">' +
-        '<div style="font-size:34px;color:var(--gold)">' + svg("gift") + "</div>" +
+        '<div class="share-orn">' + svg("gift") + "</div>" +
         "<h3 style=\"margin:8px 0 4px\">" + esc(APP.name) + "</h3>" +
         '<p class="muted" style="margin:0">' + esc(APP.tagline) + "</p>" +
         (APP.dedication.length ? '<div class="ded-banner" style="margin-top:12px;justify-content:center">' + svg("heart") + "<span>" + esc(APP.dedication[0]) + "</span></div>" : "") +
