@@ -1245,6 +1245,96 @@ window.RADIO = [
 </script>
 <script>
 /* =========================================================
+   حساب مواقيت الصلاة على الجهاز (بدون إنترنت)
+   خوارزمية فلكية (PrayTimes): موقع الشمس + زوايا الفجر والعشاء
+   ========================================================= */
+(function () {
+  var D2R = Math.PI / 180, R2D = 180 / Math.PI;
+  function sin(d) { return Math.sin(d * D2R); }
+  function cos(d) { return Math.cos(d * D2R); }
+  function tan(d) { return Math.tan(d * D2R); }
+  function arcsin(x) { return R2D * Math.asin(x); }
+  function arctan2(y, x) { return R2D * Math.atan2(y, x); }
+  function arccot(x) { return R2D * Math.atan(1 / x); }
+  function fix(a, b) { a = a - b * Math.floor(a / b); return a < 0 ? a + b : a; }
+  function fixAngle(a) { return fix(a, 360); }
+  function fixHour(a) { return fix(a, 24); }
+
+  function julian(y, m, d) {
+    if (m <= 2) { y -= 1; m += 12; }
+    var A = Math.floor(y / 100);
+    var B = 2 - A + Math.floor(A / 4);
+    return Math.floor(365.25 * (y + 4716)) + Math.floor(30.6001 * (m + 1)) + d + B - 1524.5;
+  }
+
+  function sunPosition(jd) {
+    var D = jd - 2451545.0;
+    var g = fixAngle(357.529 + 0.98560028 * D);
+    var q = fixAngle(280.459 + 0.98564736 * D);
+    var L = fixAngle(q + 1.915 * sin(g) + 0.020 * sin(2 * g));
+    var e = 23.439 - 0.00000036 * D;
+    var RA = arctan2(cos(e) * sin(L), cos(L)) / 15;
+    var eqt = q / 15 - fixHour(RA);
+    var decl = arcsin(sin(e) * sin(L));
+    return { decl: decl, eqt: eqt };
+  }
+
+  var METHODS = {
+    5: { fajr: 19.5, isha: 17.5, name: "الهيئة المصرية العامة للمساحة" },
+    4: { fajr: 18.5, isha: 90, name: "أم القرى — مكة" },
+    3: { fajr: 18, isha: 17, name: "رابطة العالم الإسلامي" },
+    2: { fajr: 15, isha: 15, name: "الجمعية الإسلامية بأمريكا الشمالية" }
+  };
+
+  function compute(opts) {
+    var lat = opts.lat, lng = opts.lon;
+    var tz = opts.tzOffset;
+    var m = METHODS[opts.method] || METHODS[5];
+    var asrFactor = opts.school === 1 ? 2 : 1;
+    var date = opts.date || new Date();
+    var jd = julian(date.getFullYear(), date.getMonth() + 1, date.getDate()) - lng / (15 * 24);
+
+    function sunPosAt(t) { return sunPosition(jd + t / 24); }
+    function midDay(t) { var sp = sunPosAt(t); return fixHour(12 - sp.eqt) - lng / 15 + tz; }
+    function angleTime(angle, t, ccw) {
+      var sp = sunPosAt(t);
+      var num = -sin(angle) - sin(sp.decl) * sin(lat);
+      var den = cos(sp.decl) * cos(lat);
+      var r = num / den;
+      if (r > 1) r = 1; if (r < -1) r = -1;
+      var h = Math.acos(r) * R2D / 15;
+      return midDay(t) + (ccw ? -h : h);
+    }
+    function asrTime(t, factor) {
+      var sp = sunPosAt(t);
+      var angle = -arccot(factor + tan(Math.abs(lat - sp.decl)));
+      return angleTime(angle, t, false);
+    }
+
+    var t = { fajr: 5, sunrise: 6, dhuhr: 12, asr: 15, maghrib: 18, isha: 19 };
+    for (var i = 0; i < 3; i++) {
+      t.fajr = angleTime(m.fajr, t.fajr / 24, true);
+      t.sunrise = angleTime(0.833, t.sunrise / 24, true);
+      t.dhuhr = midDay(t.dhuhr / 24) + 1 / 60;
+      t.asr = asrTime(t.asr / 24, asrFactor);
+      t.maghrib = angleTime(0.833, t.maghrib / 24, false);
+      t.isha = (m.isha === 90) ? t.maghrib + 1.5 : angleTime(m.isha, t.isha / 24, false);
+    }
+
+    function toMinutes(h) { return isNaN(h) ? null : Math.round(fixHour(h) * 60); }
+    return {
+      Fajr: toMinutes(t.fajr), Sunrise: toMinutes(t.sunrise), Dhuhr: toMinutes(t.dhuhr),
+      Asr: toMinutes(t.asr), Maghrib: toMinutes(t.maghrib), Isha: toMinutes(t.isha),
+      source: "local"
+    };
+  }
+
+  window.PrayerLocal = { compute: compute, METHODS: METHODS };
+})();
+
+</script>
+<script>
+/* =========================================================
    طريق الهدى — النواة: أدوات، تخزين، مواقيت، تقويم، راوتر، الرئيسية
    ========================================================= */
 window.PAGES = window.PAGES || {};
@@ -1355,6 +1445,13 @@ window.PAGES = window.PAGES || {};
 
   // حساب محلي احتياطي عند تعذر الاتصال
   function localTimes(date, lat, lon) {
+    if (window.PrayerLocal) {
+      return window.PrayerLocal.compute({
+        lat: lat, lon: lon, date: date,
+        tzOffset: -date.getTimezoneOffset() / 60,
+        method: APP.prayer.method, school: APP.prayer.school
+      });
+    }
     const sp = sunPos(date);
     const tz = -date.getTimezoneOffset() / 60;
     const noon = 12 + tz - lon / 15 - sp.EqT;
@@ -1437,7 +1534,10 @@ window.PAGES = window.PAGES || {};
     const url = APP.links.aladhan + "/timings/" + pad(d.getDate()) + "-" + pad(d.getMonth() + 1) + "-" + d.getFullYear() +
       "?latitude=" + c.lat + "&longitude=" + c.lon + "&method=" + APP.prayer.method + "&school=" + APP.prayer.school;
     try {
-      const r = await fetch(url, { cache: "no-store" });
+      const ctrl = (typeof AbortController !== "undefined") ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), 4000) : null;
+      const r = await fetch(url, { cache: "no-store", signal: ctrl ? ctrl.signal : undefined });
+      if (timer) clearTimeout(timer);
       const j = await r.json();
       if (j && j.data && j.data.timings) {
         const t = {};
@@ -2035,6 +2135,7 @@ function ayahWord(n){ if(n===1) return "آية"; if(n===2) return "آيتان"; 
       "</div>" +
       '<div class="ms-top"><span class="badge" id="msJuz">الجزء ' + ar(jz) + "</span>" +
         '<div class="row" style="gap:6px">' +
+          '<button class="btn-soft" id="msDl">' + svg("download") + " تحميل</button>" +
           '<button class="btn-soft" id="msMode">' + (TH.S.get("msMode", "surah") === "ayah" ? "آية آية" : "السورة") + "</button>" +
           '<button class="btn-soft" id="playSurah">' + svg("play") + " تلاوة</button>" +
         "</div></div>" +
@@ -2146,6 +2247,39 @@ function ayahWord(n){ if(n===1) return "آية"; if(n===2) return "آيتان"; 
         audio.play().catch(() => { toast("تعذر تشغيل التلاوة — اضغط تاني"); stopAll(); });
       };
       step();
+    }
+    const dlBtn = $("#msDl");
+    function markDl() {
+      if (!dlBtn) return;
+      const nums = pageSurahNums(cur);
+      const all = nums.every((n) => TH.S.get("offlineSurah_" + n, false));
+      dlBtn.innerHTML = svg("download") + (all ? " محفوظة ✓" : " تحميل");
+    }
+    markDl();
+    if (dlBtn) dlBtn.onclick = () => {
+      if (!navigator.serviceWorker || !navigator.serviceWorker.controller) {
+        toast("التحميل للأوفلاين بيشتغل لما التطبيق يتفتح من السيرفر");
+        return;
+      }
+      const nums = pageSurahNums(cur);
+      nums.forEach((n) => {
+        navigator.serviceWorker.controller.postMessage({
+          type: "CACHE_AUDIO",
+          url: APP.links.quranAudioSurah + n + ".mp3"
+        });
+      });
+      toast("جاري تحميل السورة للاستماع أوفلاين…");
+    };
+    if (!window.__msAudioMsg) {
+      window.__msAudioMsg = true;
+      navigator.serviceWorker && navigator.serviceWorker.addEventListener("message", (ev) => {
+        const d = ev.data || {};
+        if (d.type === "AUDIO_CACHED" && d.url) {
+          const m = String(d.url).match(/audio-surah\/128\/[^/]+\/(\d+)\.mp3/);
+          if (m) TH.S.set("offlineSurah_" + m[1], true);
+          toast("تم حفظ التلاوة للاستماع أوفلاين ✓");
+        }
+      });
     }
     if (playBtn) playBtn.onclick = () => {
       if (audio && !audio.paused) { stopAll(); return; }
