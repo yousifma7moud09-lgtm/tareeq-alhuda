@@ -76,15 +76,24 @@ self.addEventListener("message", (event) => {
         await cache.put(url, res.clone());
         const saved = await cache.match(url);
         if (!saved) throw new Error("not stored");
-        // الردود opaque مبتورينا فيه الحالة، فبنتحقق من الحجم: صفحة خطأ صغيرة مش ملف صوت
-        const blob = await saved.clone().blob();
-        if (blob.size < 20000) {
-          await cache.delete(url);
-          throw new Error("الملف المحمّل صغير (يمكن الرابط مش موجود)");
-        }
+        // ملاحظة: الردود opaque مبتعرضش الحالة ولا الحجم، فالتحقق النهائي
+        // إن الصوت بيتحمّل فعلًا بيحصل في التطبيق، ولو فشل بيطلب حذفه من الكاش
         reply({ type: "AUDIO_CACHED", url: url });
       } catch (err) {
         reply({ type: "AUDIO_FAILED", url: url, reason: String((err && err.message) || err) });
+      }
+    })());
+    return;
+  }
+
+  if (data.type === "AUDIO_DELETE" && data.url) {
+    event.waitUntil((async () => {
+      try {
+        const cache = await openCache(AUDIO_CACHE);
+        await cache.delete(data.url);
+        reply({ type: "AUDIO_DELETED", url: data.url });
+      } catch (e) {
+        reply({ type: "AUDIO_DELETE_FAILED", url: data.url });
       }
     })());
     return;
