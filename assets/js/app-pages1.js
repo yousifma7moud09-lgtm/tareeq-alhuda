@@ -263,10 +263,30 @@ function ayahWord(n){ if(n===1) return "آية"; if(n===2) return "آيتان"; 
       navigator.serviceWorker && navigator.serviceWorker.addEventListener("message", (ev) => {
         const d = ev.data || {};
         if (d.type === "AUDIO_CACHED" && d.url) {
-          const m = String(d.url).match(/audio-surah\/128\/[^/]+\/(\d+)\.mp3/);
-          if (m) TH.S.set("offlineSurah_" + m[1], true);
-          toast("تم حفظ التلاوة للاستماع أوفلاين ✓");
-          if (document.getElementById("msDl")) paintDl();
+          // تأكيد نهائي: نجرب نشغّل الملف من الكاش فعلًا قبل ما نقول محفوظة
+          const probe = new Audio(d.url);
+          let settled = false;
+          const ok = () => {
+            if (settled) return; settled = true;
+            const m = String(d.url).match(/audio-surah\/128\/[^/]+\/(\d+)\.mp3/);
+            if (m) TH.S.set("offlineSurah_" + m[1], true);
+            toast("تم حفظ التلاوة للاستماع أوفلاين ✓");
+            if (document.getElementById("msDl")) paintDl();
+          };
+          const bad = () => {
+            if (settled) return; settled = true;
+            const m = String(d.url).match(/audio-surah\/128\/[^/]+\/(\d+)\.mp3/);
+            if (m) TH.S.set("offlineSurah_" + m[1], false);
+            if (navigator.serviceWorker.controller) {
+              navigator.serviceWorker.controller.postMessage({ type: "AUDIO_DELETE", url: d.url });
+            }
+            toast("تعذر حفظ السورة — الملف مش بيتحمّل، جرّب تاني");
+            if (document.getElementById("msDl")) paintDl();
+          };
+          probe.addEventListener("loadedmetadata", ok);
+          probe.addEventListener("error", bad);
+          setTimeout(() => { if (!settled) bad(); }, 15000);
+          try { probe.load(); } catch (e) { bad(); }
         } else if (d.type === "AUDIO_FAILED" && d.url) {
           const m = String(d.url).match(/audio-surah\/128\/[^/]+\/(\d+)\.mp3/);
           if (m) TH.S.set("offlineSurah_" + m[1], false);
