@@ -1,5 +1,11 @@
-/* service worker — التطبيق يشتغل أوفلاين بالكامل */
-const VERSION = "tareeq-alhuda-v5";
+/* service worker — التطبيق يشتغل أوفلاين بالكامل
+   ملاحظة: كل الكاشات هنا مسبوقة باسم التطبيق فقط، ومفيش أي لمس لكاشات
+   تطبيقات تانية على نفس الأصل (مثال: lumina-store, noor-quran). */
+
+const PREFIX = "tareeq-alhuda-";
+const VERSION = PREFIX + "core-v6";
+const AUDIO_CACHE = PREFIX + "audio-v1";
+
 const CORE = "./index.html";
 const PRECACHE = [
   "./", "./index.html", "./manifest.json",
@@ -10,76 +16,114 @@ const PRECACHE = [
   "./assets/js/content-dhikr.js", "./assets/js/content-knowledge.js",
   "./assets/js/app-core.js", "./assets/js/app-pages1.js", "./assets/js/app-pages2.js"
 ];
-const AUDIO_CACHE = "th-audio-v1";
 
-self.addEventListener("install", (e) => {
-  e.waitUntil(
-    caches.open(VERSION)
-      .then((c) => Promise.all(PRECACHE.map((u) => c.add(new Request(u, { cache: "reload" })).catch(() => null))))
-      .then(() => self.skipWaiting())
-  );
+/* فتح كاش التطبيق فقط — أبدًا caches.match العام اللي بيدوّر في كاشات غيرنا */
+function openCache(name) { return caches.open(name); }
+function matchIn(name, req) {
+  return openCache(name).then((c) => c.match(req, { ignoreSearch: false })).catch(() => null);
+}
+
+self.addEventListener("install", (event) => {
+  event.waitUntil((async () => {
+    const cache = await openCache(VERSION);
+    // لو أي ملف أساسي فشل تحميله، التثبيت كله يفشل والنسخة القديمة تفضل شغالة
+    await cache.addAll(PRECACHE.map((u) => new Request(u, { cache: "reload" })));
+    // تأكيد إن كل الملفات الأساسية فعلًا في الكاش قبل ما نستلم
+    for (const u of PRECACHE) {
+      const hit = await cache.match(new URL(u, self.location.href).href, { ignoreSearch: true });
+      if (!hit) throw new Error("precache missing: " + u);
+    }
+    await self.skipWaiting();
+  })());
 });
 
-self.addEventListener("activate", (e) => {
-  e.waitUntil(
-    caches.keys()
-      .then((keys) => Promise.all(keys.map((k) => (k === VERSION || k === AUDIO_CACHE) ? null : caches.delete(k))))
-      .then(() => self.clients.claim())
-  );
+self.addEventListener("activate", (event) => {
+  event.waitUntil((async () => {
+    const keys = await caches.keys();
+    // نمسح كاشات التطبيق القديمة فقط (اللي بادئها tareeq-alhuda-)
+    await Promise.all(keys.map((k) => {
+      if (k.indexOf(PREFIX) === 0 && k !== VERSION && k !== AUDIO_CACHE) return caches.delete(k);
+      return null;
+    }));
+    await self.clients.claim();
+  })());
 });
 
-/* الصوت: المستخدم بيطلب تحميل سورة → تتخزن في كاش منفصل */
-self.addEventListener("message", (e) => {
-  const data = e.data || {};
+/* تحميل الصوت للأوفلاين: بنأكد النجاح بعد ما الكتابة في الكاش تنجح فعلًا */
+self.addEventListener("message", (event) => {
+  const data = event.data || {};
+  const reply = (msg) => { if (event.source) event.source.postMessage(msg); };
+
+  if (data.type === "PING") { reply({ type: "PONG", version: VERSION }); return; }
+
   if (data.type === "CACHE_AUDIO" && data.url) {
-    const job = caches.open(AUDIO_CACHE).then((c) =>
-      fetch(data.url, { mode: "cors" })
-        .then((res) => { if (res && (res.status === 200 || res.type === "opaque")) return c.put(data.url, res.clone()); })
-        .catch(() => null)
-    ).then(() => {
-      if (e.source) e.source.postMessage({ type: "AUDIO_CACHED", url: data.url });
-    });
-    e.waitUntil(job);
+    event.waitUntil((async () => {
+      const url = data.url;
+      try {
+        const res = await fetch(url, { mode: "cors", cache: "no-store" });
+        if (!res) throw new Error("no response");
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const cache = await openCache(AUDIO_CACHE);
+        await cache.put(url, res.clone());
+        const saved = await cache.match(url);
+        if (!saved) throw new Error("not stored");
+        reply({ type: "AUDIO_CACHED", url: url });
+      } catch (err) {
+        reply({ type: "AUDIO_FAILED", url: url, reason: String((err && err.message) || err) });
+      }
+    })());
+    return;
   }
-  if (data.type === "PING") {
-    if (e.source) e.source.postMessage({ type: "PONG" });
+
+  if (data.type === "AUDIO_STATUS" && data.urls) {
+    event.waitUntil((async () => {
+      const cache = await openCache(AUDIO_CACHE);
+      const out = {};
+      for (const u of data.urls) out[u] = !!(await cache.match(u));
+      reply({ type: "AUDIO_STATUS_RESULT", status: out });
+    })());
   }
 });
 
-self.addEventListener("fetch", (e) => {
-  const req = e.request;
+self.addEventListener("fetch", (event) => {
+  const req = event.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
 
-  // طلبات الصفحة: الشبكة أولاً ثم النسخة المحفوظة (يفتح أوفلاين)
+  // طلبات الصفحة: الشبكة أولاً ثم النسخة المحفوظة
   if (req.mode === "navigate") {
-    e.respondWith(
-      fetch(req).catch(() => caches.match(CORE).then((r) => r || caches.match("./")))
-    );
-    return;
-  }
-
-  // ملفات الموقع: من الكاش الأول
-  if (url.origin === location.origin) {
-    e.respondWith(
-      caches.match(req).then((hit) => {
+    event.respondWith((async () => {
+      try {
+        return await fetch(req);
+      } catch (e) {
+        const hit = (await matchIn(VERSION, CORE)) || (await matchIn(VERSION, "./"));
         if (hit) return hit;
-        return fetch(req).then((res) => {
-          if (res && res.status === 200 && res.type === "basic") {
-            const cp = res.clone();
-            caches.open(VERSION).then((c) => c.put(req, cp));
-          }
-          return res;
-        }).catch(() => hit);
-      })
-    );
+        throw e;
+      }
+    })());
     return;
   }
 
-  // الصوت المحمّل مسبقاً (تلاوة/أذان/إذاعة) من الكاش
-  if (/\.(mp3|m4a|ogg|wav)$/i.test(url.pathname) || /audio|adhans|quran/i.test(url.href)) {
-    e.respondWith(
-      caches.match(req.url, { ignoreSearch: true }).then((hit) => hit || fetch(req))
-    );
+  // ملفات الموقع: من كاش التطبيق أولاً
+  if (url.origin === location.origin) {
+    event.respondWith((async () => {
+      const hit = await matchIn(VERSION, req);
+      if (hit) return hit;
+      const res = await fetch(req);
+      if (res && res.status === 200 && res.type === "basic") {
+        const cp = res.clone();
+        openCache(VERSION).then((c) => c.put(req, cp)).catch(() => {});
+      }
+      return res;
+    })());
+    return;
+  }
+
+  // الصوت: من كاش الصوت بتاع التطبيق بس
+  if (/\.(mp3|m4a|ogg|wav)$/i.test(url.pathname)) {
+    event.respondWith((async () => {
+      const hit = await matchIn(AUDIO_CACHE, req);
+      return hit || fetch(req);
+    })());
   }
 });
