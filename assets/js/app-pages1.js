@@ -232,25 +232,30 @@ function ayahWord(n){ if(n===1) return "آية"; if(n===2) return "آيتان"; 
       step();
     }
     const dlBtn = $("#msDl");
-    function markDl() {
+    const surahUrl = (n) => APP.links.quranAudioSurah + n + ".mp3";
+    function paintDl(state) {
       if (!dlBtn) return;
       const nums = pageSurahNums(cur);
       const all = nums.every((n) => TH.S.get("offlineSurah_" + n, false));
-      dlBtn.innerHTML = svg("download") + (all ? " محفوظة ✓" : " تحميل");
+      if (state === "loading") dlBtn.innerHTML = svg("download") + " بيتحمّل…";
+      else dlBtn.innerHTML = svg("download") + (all ? " محفوظة ✓" : " تحميل");
     }
-    markDl();
+    paintDl();
+    // نسأل الكاش الحقيقي: هل السورة محفوظة فعلًا؟
+    function askStatus() {
+      if (!navigator.serviceWorker || !navigator.serviceWorker.controller) return;
+      const urls = pageSurahNums(cur).map(surahUrl);
+      navigator.serviceWorker.controller.postMessage({ type: "AUDIO_STATUS", urls: urls });
+    }
     if (dlBtn) dlBtn.onclick = () => {
       if (!navigator.serviceWorker || !navigator.serviceWorker.controller) {
         toast("التحميل للأوفلاين بيشتغل لما التطبيق يتفتح من السيرفر");
         return;
       }
       const nums = pageSurahNums(cur);
-      nums.forEach((n) => {
-        navigator.serviceWorker.controller.postMessage({
-          type: "CACHE_AUDIO",
-          url: APP.links.quranAudioSurah + n + ".mp3"
-        });
-      });
+      nums.forEach((n) => TH.S.set("offlineSurah_" + n, false));
+      paintDl("loading");
+      nums.forEach((n) => navigator.serviceWorker.controller.postMessage({ type: "CACHE_AUDIO", url: surahUrl(n) }));
       toast("جاري تحميل السورة للاستماع أوفلاين…");
     };
     if (!window.__msAudioMsg) {
@@ -261,9 +266,22 @@ function ayahWord(n){ if(n===1) return "آية"; if(n===2) return "آيتان"; 
           const m = String(d.url).match(/audio-surah\/128\/[^/]+\/(\d+)\.mp3/);
           if (m) TH.S.set("offlineSurah_" + m[1], true);
           toast("تم حفظ التلاوة للاستماع أوفلاين ✓");
+          if (document.getElementById("msDl")) paintDl();
+        } else if (d.type === "AUDIO_FAILED" && d.url) {
+          const m = String(d.url).match(/audio-surah\/128\/[^/]+\/(\d+)\.mp3/);
+          if (m) TH.S.set("offlineSurah_" + m[1], false);
+          toast("تعذر حفظ السورة — اتأكد من الاتصال وجرّب تاني");
+          if (document.getElementById("msDl")) paintDl();
+        } else if (d.type === "AUDIO_STATUS_RESULT" && d.status) {
+          Object.keys(d.status).forEach((u) => {
+            const m = String(u).match(/audio-surah\/128\/[^/]+\/(\d+)\.mp3/);
+            if (m) TH.S.set("offlineSurah_" + m[1], !!d.status[u]);
+          });
+          if (document.getElementById("msDl")) paintDl();
         }
       });
     }
+    askStatus();
     if (playBtn) playBtn.onclick = () => {
       if (audio && !audio.paused) { stopAll(); return; }
       if (mode === "ayah") playAyahFrom(0); else playSurah();
