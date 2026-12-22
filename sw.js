@@ -76,6 +76,12 @@ self.addEventListener("message", (event) => {
         await cache.put(url, res.clone());
         const saved = await cache.match(url);
         if (!saved) throw new Error("not stored");
+        // الردود opaque مبتورينا فيه الحالة، فبنتحقق من الحجم: صفحة خطأ صغيرة مش ملف صوت
+        const blob = await saved.clone().blob();
+        if (blob.size < 20000) {
+          await cache.delete(url);
+          throw new Error("الملف المحمّل صغير (يمكن الرابط مش موجود)");
+        }
         reply({ type: "AUDIO_CACHED", url: url });
       } catch (err) {
         reply({ type: "AUDIO_FAILED", url: url, reason: String((err && err.message) || err) });
