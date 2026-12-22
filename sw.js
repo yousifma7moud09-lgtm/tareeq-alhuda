@@ -60,9 +60,18 @@ self.addEventListener("message", (event) => {
     event.waitUntil((async () => {
       const url = data.url;
       try {
-        const res = await fetch(url, { mode: "cors", cache: "no-store" });
-        if (!res) throw new Error("no response");
-        if (!res.ok) throw new Error("HTTP " + res.status);
+        // بعض مصادر الصوت مش بتسمح بـCORS، فبنجرب cors الأول وبعدين no-cors
+        let res = null;
+        try {
+          const r1 = await fetch(url, { mode: "cors", cache: "no-store" });
+          if (r1 && r1.ok) res = r1;
+        } catch (e) { res = null; }
+        if (!res) {
+          const r2 = await fetch(url, { mode: "no-cors", cache: "no-store" });
+          if (r2 && (r2.type === "opaque" || r2.ok)) res = r2;
+          else if (r2) throw new Error("HTTP " + r2.status);
+          else throw new Error("no response");
+        }
         const cache = await openCache(AUDIO_CACHE);
         await cache.put(url, res.clone());
         const saved = await cache.match(url);
